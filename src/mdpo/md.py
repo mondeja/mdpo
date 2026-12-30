@@ -30,6 +30,29 @@ def parse_link_references(content):
     return response
 
 
+def render_link_reference(references, text, details):
+    """Recover a reference link from its text and MD4C span details.
+
+    MD4C exposes the destination and title but not the original label. Prefer
+    a matching shortcut over the first definition sharing the destination.
+    """
+    if not references:
+        return None
+    href = details['href'][0][1]
+    title = details['title'][0][1] if details['title'] else None
+    fallback = None
+    for target, url, ref_title in references:
+        if href != url or title != ref_title:
+            continue
+        if target.casefold() == text.casefold():
+            return f'[{text}]'
+        if fallback is None:
+            fallback = target
+    if fallback is not None:
+        return f'[{text}][{fallback}]'
+    return None
+
+
 def solve_link_reference_targets(translations):
     """Solve link reference targets in markdown blocks.
 
