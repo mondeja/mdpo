@@ -27,3 +27,6 @@ READABLE_BLOCK_NAMES = {
     9: 'paragraph',
     10: 'table',
 }
+
+# PO readers separate occurrences on whitespace, including within block names.
+BLOCK_LOCATION_NAMES = {**READABLE_BLOCK_NAMES, 2: 'ul', 3: 'ol'}

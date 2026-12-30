@@ -20,6 +20,7 @@ from mdpo.io import (
 )
 from mdpo.md import parse_link_references
 from mdpo.md4c import (
+    BLOCK_LOCATION_NAMES,
     DEFAULT_MD4C_GENERIC_PARSER_EXTENSIONS,
     READABLE_BLOCK_NAMES,
 )
@@ -413,7 +414,7 @@ class Md2Po:
             # here could happen a KeyError if someone has aborted an ,
             # enter event, in which case we do not have access to the
             # block type because ``self._current_top_level_block_type is None``
-            current_block_name = READABLE_BLOCK_NAMES[
+            current_block_name = BLOCK_LOCATION_NAMES[
                 self._current_top_level_block_type
             ]
             # TODO: when all tests added and the location feature is fully
@@ -427,10 +428,7 @@ class Md2Po:
 
             occurrence = (
                 self._current_markdown_filepath,
-                (
-                    f'block {self._current_top_level_block_number}'
-                    f' ({current_block_name})'
-                ),
+                f'b{self._current_top_level_block_number}-{current_block_name}',
             )
 
             if occurrence not in entry.occurrences:
@@ -443,6 +441,20 @@ class Md2Po:
             compare_msgstr=False,
             compare_occurrences=False,
         )
+
+        if _equal_entry and occurrence:
+            # polib splits old mdpo locations into several file names.
+            # Only replace our own matching location, leaving custom ones alone.
+            block_name = READABLE_BLOCK_NAMES[
+                self._current_top_level_block_type
+            ]
+            legacy = (
+                f'{self._current_markdown_filepath}:block '
+                f'{self._current_top_level_block_number} ({block_name})'
+            )
+            old_parts = [(part, '') for part in legacy.split()]
+            if _equal_entry.occurrences == old_parts:
+                _equal_entry.occurrences = entry.occurrences
 
         if _equal_entry and _equal_entry.msgstr:
             entry.msgstr = _equal_entry.msgstr
@@ -1117,8 +1129,11 @@ def markdown_to_pofile(
         preserve_not_found (bool): The strings extracted from markdown that
             will not be found inside the provided PO file wouldn't be removed.
             Only has effect if ``mark_not_found_as_obsolete`` is ``False``.
-        location (bool): Store references of top-level blocks in which are
-            found the messages in PO file `#: reference` comments.
+        location (bool): Store the top-level block of each message in a
+            PO file ``#: reference`` comment. For example,
+            ``file.md:b2-ul`` refers to an unordered list in the second block.
+            Matching legacy locations such as ``file.md:block 2 (unordered
+            list)`` are updated when extracting into an existing catalog.
         extensions (list): md4c extensions used to parse markdown content,
             formatted as a list of 'pymd4c' keyword arguments. You can see all
             available at `pymd4c documentation <https://pymd4c.dcpx.org
