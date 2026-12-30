@@ -18,7 +18,7 @@ from mdpo.io import (
     save_file_checking_file_changed,
     to_files_or_content,
 )
-from mdpo.md import parse_link_references, render_link_reference
+from mdpo.md import collect_link_references, render_link_reference
 from mdpo.md4c import (
     DEFAULT_MD4C_GENERIC_PARSER_EXTENSIONS,
     READABLE_BLOCK_NAMES,
@@ -86,6 +86,7 @@ class Md2Po:
         'current_tcomment',
         'current_msgctxt',
         'link_references',
+        '_disabled_link_references',
         'disable',
         'disable_next_block',
         'enable_next_block',
@@ -383,6 +384,7 @@ class Md2Po:
         self._current_aspan_text = ''
 
         self.link_references = None
+        self._disabled_link_references = set()
         self._current_wikilink_target = None
         self._current_imgspan = {}
 
@@ -703,10 +705,14 @@ class Md2Po:
                         self._enterspan_replacer[span.value]
                     )
 
-        if span is md4c.SpanType.A:
-            if self.link_references is None:
-                self.link_references = parse_link_references(self.content)
+        if self.link_references is None and span in (
+            md4c.SpanType.A, md4c.SpanType.IMG,
+        ):
+            self.link_references, self._disabled_link_references = (
+                collect_link_references(self.content, self.command_aliases)
+            )
 
+        if span is md4c.SpanType.A:
             self._inside_aspan = True
 
         elif span is md4c.SpanType.CODE:
@@ -718,9 +724,6 @@ class Md2Po:
             # save the index char of the opening backtick
             self._codespan_start_index = len(self.current_msgid) - 1
         elif span is md4c.SpanType.IMG:
-            if self.link_references is None:
-                self.link_references = parse_link_references(self.content)
-
             self._current_imgspan['src'] = details['src'][0][1]
             self._current_imgspan['title'] = '' if not details['title'] \
                 else details['title'][0][1]
@@ -905,6 +908,8 @@ class Md2Po:
             pre_events = self.events.get('link_reference')
 
             for target, href, title in self.link_references:
+                if (target, href, title) in self._disabled_link_references:
+                    continue
                 if pre_events:
                     skip = False
                     for event in pre_events:

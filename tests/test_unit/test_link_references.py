@@ -31,3 +31,63 @@ def test_shortcuts_consider_link_titles():
 '''
     assert markdown_to_pofile(content)[0].msgid == '[First][a] and [b].'
     assert pofile_to_markdown(content, []) == content
+
+
+def test_disable_link_definitions(tmp_file):
+    content = '''See [one], [two] and [three].
+
+[one]: first
+<!-- mdpo-disable -->
+
+[two]: second "Two"
+
+<!-- mdpo-enable -->
+[three]: third
+'''
+    catalog = markdown_to_pofile(content)
+    assert [entry.msgid for entry in catalog] == [
+        'See [one], [two] and [three].',
+        '[one]: first',
+        '[three]: third',
+    ]
+    # Ignore a prior translation for the disabled definition, but keep the
+    # definition itself so that its shortcut still works.
+    old_catalog = '''msgid "[two]: second \\"Two\\""
+msgstr "[two]: changed"
+
+msgid "[three]: third"
+msgstr "[three]: translated"
+'''
+    with tmp_file(old_catalog, '.po') as path:
+        output = pofile_to_markdown(content, path)
+    assert output == '''See [one], [two] and [three].
+
+[one]: first
+[two]: second "Two"
+[three]: translated
+'''
+
+
+def test_disable_image_definition_with_alias():
+    content = '''![Image][photo]
+
+<!-- off -->
+[photo]: image.jpg
+'''
+    kwargs = {'command_aliases': {'off': 'disable'}}
+    assert [entry.msgid for entry in markdown_to_pofile(content, **kwargs)] == [
+        '![Image][photo]',
+    ]
+    assert '[photo]: image.jpg' in pofile_to_markdown(content, [], **kwargs)
+
+
+def test_disable_example_in_code_block():
+    content = '''See [example].
+
+```md
+<!-- mdpo-disable -->
+```
+
+[example]: example.com
+'''
+    assert markdown_to_pofile(content).find('[example]: example.com')
