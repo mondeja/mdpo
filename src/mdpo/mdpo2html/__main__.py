@@ -26,7 +26,6 @@ from mdpo.po import (
     check_empty_msgstrs_in_filepaths,
     check_fuzzy_entries_in_filepaths,
     check_obsolete_entries_in_filepaths,
-    paths_or_globs_to_unique_pofiles,
 )
 
 
@@ -122,14 +121,10 @@ def run(args=frozenset()):
         if opts.check_saved_files_changed and mdpo2html._saved_files_changed:
             exitcode = 2
 
+        po_filepaths = [po.fpath for po in mdpo2html.pofiles]
         if opts.no_obsolete:
-            pofiles = paths_or_globs_to_unique_pofiles(
-                opts.pofiles,
-                opts.ignore or [],
-                po_encoding=opts.po_encoding,
-            )
             locations = list(check_obsolete_entries_in_filepaths(
-                pofiles,
+                po_filepaths,
             ))
             if locations:
                 if len(locations) > 2:  # noqa PLR2004
@@ -146,13 +141,8 @@ def run(args=frozenset()):
                 exitcode = 3
 
         if opts.no_fuzzy:
-            pofiles = paths_or_globs_to_unique_pofiles(
-                opts.pofiles,
-                opts.ignore or [],
-                po_encoding=opts.po_encoding,
-            )
             locations = list(check_fuzzy_entries_in_filepaths(
-                pofiles,
+                po_filepaths,
             ))
             if locations:
                 if len(locations) > 2:  # noqa PLR2004
@@ -170,7 +160,7 @@ def run(args=frozenset()):
 
         if opts.no_empty_msgstr:
             locations = list(check_empty_msgstrs_in_filepaths(
-                (opts.po_filepath,),
+                po_filepaths,
             ))
             if locations:
                 if len(locations) > 2:  # noqa PLR2004
