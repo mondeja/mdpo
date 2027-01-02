@@ -40,7 +40,8 @@ jobs:
           - "3.12"
           - "3.13"
         platform:
-          - ubuntu-latest
+          # setup-python provides 3.8 and 3.9 on 24.04 but not 26.04.
+          - ubuntu-24.04
           - macos-latest
           - windows-latest
     steps:
@@ -78,7 +79,8 @@ jobs:
           with codecs.open(os.environ["GITHUB_OUTPUT"], "a", "utf-8") as file_handler:
               file_handler.write(env)
       - name: Install Hatch
-        run: pip install -U hatch
+        # Hatch on Python 3.8 and 3.9 uses discovery APIs removed in virtualenv 21.
+        run: pip install -U hatch "virtualenv<21; python_version < '3.10'"
       - name: Run tests on MacOS and Linux
         if: matrix.platform != 'windows-latest'
         run: |
@@ -97,13 +99,10 @@ jobs:
           # Get-ChildItem -Recurse D:\a\mdpo\mdpo\md4c
           hatch run +py=${{ steps.env.outputs.py }} tests:all
       - name: Convert coverage to XML
-        # not currently installable on Python 3.9
-        if: matrix.py != '3.9'
         run: |
           pip install coverage covdefaults
           coverage xml
       - name: Upload coverage
-        if: matrix.py != '3.9'
         uses: codecov/codecov-action@v4
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
@@ -161,9 +160,9 @@ jobs:
         runs-on:
           - ubuntu-latest
           # ARM
-          - macos-14
+          - macos-15
           # X86_64
-          - macos-13
+          - macos-15-intel
           - windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -186,7 +185,7 @@ jobs:
         shell: bash
         run: sh scripts/build.sh
       - name: Compress with UPX
-        if: matrix.runs-on != 'macos-13' && matrix.runs-on != 'macos-14'
+        if: runner.os != 'macOS'
         run: upx -f --best -9 dist/*
       - if: matrix.runs-on == 'windows-latest'
         run: |
@@ -223,12 +222,12 @@ jobs:
       - name: Download MacOS ARM artifact
         uses: actions/download-artifact@v4
         with:
-          name: macos-14-build
+          name: macos-15-build
           path: ./build/mac-arm64
       - name: Download MacOS X86 artifact
         uses: actions/download-artifact@v4
         with:
-          name: macos-13-build
+          name: macos-15-intel-build
           path: ./build/mac-x86_64
       - name: Download Linux artifact
         uses: actions/download-artifact@v4
@@ -253,14 +252,14 @@ jobs:
       - name: Create MacOS tarballs
         run: |
           cd build
-          mv mac-x86_64/md2po-macos-13 mac-x86_64/md2po
-          mv mac-arm64/md2po-macos-14 mac-arm64/md2po
-          mv mac-x86_64/po2md-macos-13 mac-x86_64/po2md
-          mv mac-arm64/po2md-macos-14 mac-arm64/po2md
-          mv mac-x86_64/md2po2md-macos-13 mac-x86_64/md2po2md
-          mv mac-arm64/md2po2md-macos-14 mac-arm64/md2po2md
-          mv mac-x86_64/mdpo2html-macos-13 mac-x86_64/mdpo2html
-          mv mac-arm64/mdpo2html-macos-14 mac-arm64/mdpo2html
+          mv mac-x86_64/md2po-macos-15-intel mac-x86_64/md2po
+          mv mac-arm64/md2po-macos-15 mac-arm64/md2po
+          mv mac-x86_64/po2md-macos-15-intel mac-x86_64/po2md
+          mv mac-arm64/po2md-macos-15 mac-arm64/po2md
+          mv mac-x86_64/md2po2md-macos-15-intel mac-x86_64/md2po2md
+          mv mac-arm64/md2po2md-macos-15 mac-arm64/md2po2md
+          mv mac-x86_64/mdpo2html-macos-15-intel mac-x86_64/mdpo2html
+          mv mac-arm64/mdpo2html-macos-15 mac-arm64/mdpo2html
           tar -czf ../dist/mdpo-mac-x86_64.tar.gz -C mac-x86_64 \
             md2po po2md md2po2md mdpo2html
           tar -czf ../dist/mdpo-mac-arm64.tar.gz -C mac-arm64 \
