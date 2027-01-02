@@ -118,10 +118,6 @@ def git_add_commit():
 
 def get_class_slots(code):
     class ClassSlotsExtractor(ast.NodeVisitor):
-        ast_elts_value_attr = (
-            's' if sys.version_info < (3, 8) else 'value'
-        )
-
         def __init__(self, *args, **kwargs):
             super().__init__(*args, **kwargs)
 
@@ -134,7 +130,7 @@ def get_class_slots(code):
                     and child.targets[0].id == '__slots__'
                 ):
                     self.slots.extend([
-                        getattr(elt, self.ast_elts_value_attr)
+                        elt.value
                         for elt in child.value.elts
                     ])
                     break
