@@ -1,3 +1,4 @@
+from mdpo.md import parse_link_references
 from mdpo.md2po import markdown_to_pofile
 from mdpo.po2md import pofile_to_markdown
 
@@ -91,3 +92,28 @@ def test_disable_example_in_code_block():
 [example]: example.com
 '''
     assert markdown_to_pofile(content).find('[example]: example.com')
+
+
+def test_parse_link_references_includes_disabled_but_not_fenced():
+    content = '''<!-- mdpo-disable -->
+[one]: example.com "Title"
+
+~~~md
+[example]: fake
+~~~
+'''
+    assert parse_link_references(content) == [('one', 'example.com', 'Title')]
+
+
+def test_only_identical_definitions_are_deduplicated():
+    content = '''See [one] and [two].
+
+[one]: dest
+[one]: dest
+[two]: dest
+'''
+    assert pofile_to_markdown(content, []) == '''See [one] and [two].
+
+[one]: dest
+[two]: dest
+'''
