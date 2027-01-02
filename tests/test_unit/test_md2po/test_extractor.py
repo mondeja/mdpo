@@ -28,7 +28,7 @@ msgstr ""
 '''
 
 
-def test_mark_not_found_as_obsolete(tmp_file, wrap_location_comment):
+def test_mark_not_found_as_obsolete(tmp_file):
     original_md_file_content = (
         'Some string in the markdown\n\n'
         'Another string\n\n'
@@ -43,11 +43,11 @@ def test_mark_not_found_as_obsolete(tmp_file, wrap_location_comment):
 msgid ""
 msgstr ""
 
-{wrap_location_comment(original_md_filepath, 'block 1 (paragraph)')}
+#: {original_md_filepath}:b1-paragraph
 msgid "Some string in the markdown"
 msgstr ""
 
-{wrap_location_comment(original_md_filepath, 'block 2 (paragraph)')}
+#: {original_md_filepath}:b2-paragraph
 msgid "Another string"
 msgstr ""
 '''
@@ -62,7 +62,7 @@ msgstr ""
 msgid ""
 msgstr ""
 
-{wrap_location_comment(new_md_filepath, 'block 1 (paragraph)')}
+#: {new_md_filepath}:b1-paragraph
 msgid "A new string"
 msgstr ""
 

@@ -148,21 +148,3 @@ def get_class_slots(code):
 @pytest.fixture
 def class_slots():
     return get_class_slots
-
-
-def _wrap_location_comment(filepath, rest):
-    target_type, number, context = rest.split(' ', 2)
-    result = f'#: {filepath}:{target_type}'
-    if len(result) + len(number) > 77:
-        result += f'\n#: {number}'
-    else:
-        result += f' {number}'
-        if len(result) > 77:
-            result += '\n#:'
-    result += f' {context}'
-    return result
-
-
-@pytest.fixture
-def wrap_location_comment():
-    return _wrap_location_comment
