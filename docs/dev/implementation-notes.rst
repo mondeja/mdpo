@@ -29,6 +29,10 @@ Link cloisterers
 * Collapsed reference links like ``[foo][]`` and links with same text and href
   like ``[foo][foo]`` are both normalized to ``[foo]`` due to MD4C parser
   limitations.
+* When several definitions share the same destination and title, mdpo
+  prefers a shortcut whose label matches the link text case-insensitively.
+  Otherwise it uses the first matching definition because MD4C does not
+  provide the original reference label.
 * Although a link title can be wrapped between different characters, mdpo will
   use double quotes characters ``"`` always.
 

@@ -22,6 +22,11 @@ the next HTML commments:
 * ``<!-- mdpo-enable -->``: Extract the content after it.
 * ``<!-- mdpo-enable-next-block -->`` or ``<!-- mdpo-enable-next-line -->`` Extract the next Markdown block.
 
+A link reference definition after ``<!-- mdpo-disable -->`` and before the
+next ``<!-- mdpo-enable -->`` is excluded from the PO file. The definition
+is still available to links and images elsewhere in the document. When
+rendering Markdown, mdpo keeps that definition untranslated.
+
 .. rubric:: Example:
 
 .. code-block:: python

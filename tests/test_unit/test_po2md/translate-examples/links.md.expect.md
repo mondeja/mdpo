@@ -19,7 +19,7 @@ Un
 
 [Referencia D][4]
 
-[Referencia E][1]
+[Referencia E][5]
 
 [Referencia F][6]
 
@@ -42,6 +42,7 @@ Esto es un [`link-referenciado`]
 [2]: https://github.com/mondeja/mdpo "Segunda referencia"
 [3]: https://github.com/mondeja/mdpo "Tercera referencia"
 [4]: https://github.com/mondeja/mdpo "Cuarta referencia"
+[5]: https://github.com/mondeja/mdpo
 [6]: https://github.com/mondeja/mdpo "Sexta referencia"
 [7]: https://github.com/mondeja/mdpo "Séptima referencia"
 [8]: https://github.com/mondeja/mdpo "Octava referencia"

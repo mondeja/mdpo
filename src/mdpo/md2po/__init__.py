@@ -18,7 +18,7 @@ from mdpo.io import (
     save_file_checking_file_changed,
     to_files_or_content,
 )
-from mdpo.md import parse_link_references
+from mdpo.md import collect_link_references, render_link_reference
 from mdpo.md4c import (
     DEFAULT_MD4C_GENERIC_PARSER_EXTENSIONS,
     READABLE_BLOCK_NAMES,
@@ -86,6 +86,7 @@ class Md2Po:
         'current_tcomment',
         'current_msgctxt',
         'link_references',
+        '_disabled_link_references',
         'disable',
         'disable_next_block',
         'enable_next_block',
@@ -131,7 +132,6 @@ class Md2Po:
         '_codespan_start_index',
         '_codespan_backticks',
         '_current_aspan_text',
-        '_current_aspan_ref_target',
         '_current_wikilink_target',
         '_inside_latexmath_display',
         '_inside_latexmath_display_text',
@@ -382,11 +382,9 @@ class Md2Po:
 
         self._inside_aspan = False
         self._current_aspan_text = ''
-        # indicates the target of the current link, which is referenced and
-        # extracted without using MD4C, so we can preserve it as referenced
-        self._current_aspan_ref_target = None
 
         self.link_references = None
+        self._disabled_link_references = set()
         self._current_wikilink_target = None
         self._current_imgspan = {}
 
@@ -707,31 +705,15 @@ class Md2Po:
                         self._enterspan_replacer[span.value]
                     )
 
+        if self.link_references is None and span in (
+            md4c.SpanType.A, md4c.SpanType.IMG,
+        ):
+            self.link_references, self._disabled_link_references = (
+                collect_link_references(self.content, self.command_aliases)
+            )
+
         if span is md4c.SpanType.A:
-            # here resides the logic of discover if the current link
-            # is referenced
-            if self.link_references is None:
-                self.link_references = parse_link_references(self.content)
-
             self._inside_aspan = True
-
-            current_aspan_href = details['href'][0][1]
-            self._current_aspan_ref_target = None
-
-            if details['title']:
-                current_aspan_title = details['title'][0][1]
-                for target, href, title in self.link_references:
-                    if (
-                        href == current_aspan_href
-                        and title == current_aspan_title
-                    ):
-                        self._current_aspan_ref_target = target
-                        break
-            else:
-                for target, href, _ in self.link_references:
-                    if href == current_aspan_href:
-                        self._current_aspan_ref_target = target
-                        break
 
         elif span is md4c.SpanType.CODE:
             self._inside_codespan = True
@@ -742,9 +724,6 @@ class Md2Po:
             # save the index char of the opening backtick
             self._codespan_start_index = len(self.current_msgid) - 1
         elif span is md4c.SpanType.IMG:
-            if self.link_references is None:
-                self.link_references = parse_link_references(self.content)
-
             self._current_imgspan['src'] = details['src'][0][1]
             self._current_imgspan['title'] = '' if not details['title'] \
                 else details['title'][0][1]
@@ -782,13 +761,11 @@ class Md2Po:
                     )
 
         if span is md4c.SpanType.A:
-            if self._current_aspan_ref_target:  # referenced link
-                self.current_msgid += f'[{self._current_aspan_text}]'
-                if self._current_aspan_ref_target != self._current_aspan_text:
-                    self.current_msgid += (
-                        f'[{self._current_aspan_ref_target}]'
-                    )
-                self._current_aspan_ref_target = None
+            reference = render_link_reference(
+                self.link_references, self._current_aspan_text, details,
+            )
+            if reference:
+                self.current_msgid += reference
             else:
                 title = details['title'][0][1] if details['title'] else ''
                 if self._current_aspan_text == details['href'][0][1]:
@@ -931,6 +908,8 @@ class Md2Po:
             pre_events = self.events.get('link_reference')
 
             for target, href, title in self.link_references:
+                if (target, href, title) in self._disabled_link_references:
+                    continue
                 if pre_events:
                     skip = False
                     for event in pre_events:

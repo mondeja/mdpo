@@ -16,18 +16,73 @@ def parse_link_references(content):
         list: Tuples with 3 values, target, href and title for each link
         reference.
     """
+    return collect_link_references(content, {})[0]
+
+
+def collect_link_references(content, command_aliases):
+    """Return all definitions and the subset excluded from translation.
+
+    MD4C resolves references without emitting definition events. Track the
+    command state where each definition appears rather than using the state
+    at the end of the document, when we actually emit the definitions.
+    """
     import re
 
-    link_reference_re = re.compile(LINK_REFERENCE_REGEX)
+    from mdpo.command import parse_mdpo_html_command
 
-    response = []
+    link_reference_re = re.compile(LINK_REFERENCE_REGEX)
+    fence_re = re.compile(r'^ {0,3}(`{3,}|~{3,})')
+    references = []
+    disabled = set()
+    disable = False
+    fence = None
     for line in content.splitlines():
-        linestrip = line.strip()
-        if linestrip and linestrip.startswith('['):
-            match = re.search(link_reference_re, linestrip)
+        stripped = line.strip()
+        marker = fence_re.match(line)
+        if fence:
+            if marker and stripped == marker[1] and stripped.startswith(fence):
+                fence = None
+            continue
+        if marker:
+            fence = marker[1]
+            continue
+
+        if stripped.startswith('<!--') and not line.startswith(('    ', '\t')):
+            command, _ = parse_mdpo_html_command(stripped)
+            command = command_aliases.get(command, command)
+            if command in ('mdpo-disable', 'mdpo-enable'):
+                disable = command == 'mdpo-disable'
+        elif stripped.startswith('['):
+            match = link_reference_re.match(stripped)
             if match:
-                response.append(match.groups())
-    return response
+                definition = match.groups()
+                references.append(definition)
+                if disable:
+                    disabled.add(definition)
+    return references, disabled
+
+
+def render_link_reference(references, text, details):
+    """Recover a reference link from its text and MD4C span details.
+
+    MD4C exposes the destination and title but not the original label. Prefer
+    a matching shortcut over the first definition sharing the destination.
+    """
+    if not references:
+        return None
+    href = details['href'][0][1]
+    title = details['title'][0][1] if details['title'] else None
+    fallback = None
+    for target, url, ref_title in references:
+        if href != url or title != ref_title:
+            continue
+        if target.casefold() == text.casefold():
+            return f'[{text}]'
+        if fallback is None:
+            fallback = target
+    if fallback is not None:
+        return f'[{text}][{fallback}]'
+    return None
 
 
 def solve_link_reference_targets(translations):

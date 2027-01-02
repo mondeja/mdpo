@@ -12,7 +12,7 @@ from mdpo.command import (
 )
 from mdpo.event import add_debug_events, parse_events_kwarg, raise_skip_event
 from mdpo.io import save_file_checking_file_changed, to_file_content_if_is_file
-from mdpo.md import parse_link_references
+from mdpo.md import collect_link_references, render_link_reference
 from mdpo.md4c import DEFAULT_MD4C_GENERIC_PARSER_EXTENSIONS
 from mdpo.po import (
     paths_or_globs_to_unique_pofiles,
@@ -114,7 +114,6 @@ class Po2Md:
         '_codespan_backticks',
         '_codespan_inside_current_msgid',
         '_inside_quoteblock',
-        '_current_aspan_ref_target',
         '_current_aspan_href',
         '_current_aspan_text',
         '_current_imgspan',
@@ -125,6 +124,7 @@ class Po2Md:
         '_current_list_type',
         '_current_wikilink_target',
         'link_references',
+        '_disabled_link_references',
     }
 
     def __init__(self, pofiles, ignore=frozenset(), po_encoding=None, **kwargs):
@@ -293,11 +293,11 @@ class Po2Md:
         self._inside_quoteblock = False
 
         self._inside_aspan = False
-        self._current_aspan_ref_target = None
         self._current_aspan_href = None
         self._current_aspan_text = ''
 
         self.link_references = None
+        self._disabled_link_references = set()
         self._current_imgspan = {}
 
         # current table head alignments
@@ -726,37 +726,22 @@ class Po2Md:
             else:
                 self.current_msgid += self._enterspan_replacer[span.value]
 
+        if self.link_references is None and span in (
+            md4c.SpanType.A, md4c.SpanType.IMG,
+        ):
+            self.link_references, self._disabled_link_references = (
+                collect_link_references(self.content, self.command_aliases)
+            )
+
         if span is md4c.SpanType.A:
             self._inside_aspan = True
 
-            if self.link_references is None:
-                self.link_references = parse_link_references(self.content)
-
             self._current_aspan_href = details['href'][0][1]
-            self._current_aspan_ref_target = None
-
-            if details['title']:
-                current_aspan_title = details['title'][0][1]
-                for target, href, title in self.link_references:
-                    if (
-                        href == self._current_aspan_href
-                        and title == current_aspan_title
-                    ):
-                        self._current_aspan_ref_target = target
-                        break
-            else:
-                for target, href, _ in self.link_references:
-                    if href == self._current_aspan_href:
-                        self._current_aspan_ref_target = target
-                        break
         elif span is md4c.SpanType.CODE:
             self._inside_codespan = True
             self._codespan_start_index = len(self.current_msgid) - 1
             self._codespan_inside_current_msgid = True
         elif span is md4c.SpanType.IMG:
-            if self.link_references is None:
-                self.link_references = parse_link_references(self.content)
-
             self._current_imgspan['title'] = '' if not details['title'] \
                 else details['title'][0][1]
             self._current_imgspan['src'] = details['src'][0][1]
@@ -793,13 +778,11 @@ class Po2Md:
                 self.current_msgid += self._leavespan_replacer[span.value]
 
         if span is md4c.SpanType.A:
-            if self._current_aspan_ref_target:  # referenced link
-                self.current_msgid += f'[{self._current_aspan_text}]'
-                if self._current_aspan_ref_target != self._current_aspan_text:
-                    self.current_msgid += (
-                        f'[{self._current_aspan_ref_target}]'
-                    )
-                self._current_aspan_ref_target = None
+            reference = render_link_reference(
+                self.link_references, self._current_aspan_text, details,
+            )
+            if reference:
+                self.current_msgid += reference
             elif self._current_aspan_text == self._current_aspan_href:
                 # autolink vs link clash (see implementation notes)
                 self.current_msgid += f'<{self._current_aspan_text}'
@@ -941,7 +924,7 @@ class Po2Md:
             # 'link_reference' event
             pre_events = self.events.get('link_reference')
 
-            added_references = []  # don't repeat references
+            added_references = set()
             for target, href, title in self.link_references:
                 if pre_events:
                     skip = False
@@ -952,14 +935,16 @@ class Po2Md:
                         continue
                 title_part = f' "{title}"' if title else ''
                 href_title = f' {href}{title_part}'
-                if href_title in added_references:
-                    continue
-
                 msgid = f'[{target}]:{href_title}'
-                self.outputlines.append(
-                    self._translate_msgid(msgid, None, None),
-                )
-                added_references.append(href_title)
+                if msgid in added_references:
+                    continue
+                added_references.add(msgid)
+                if (target, href, title) in self._disabled_link_references:
+                    self.outputlines.append(msgid)
+                else:
+                    self.outputlines.append(
+                        self._translate_msgid(msgid, None, None),
+                    )
             self.outputlines.append('')
 
     def translate(
