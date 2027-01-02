@@ -597,3 +597,17 @@ def test_location_refresh_existing_translation(tmp_path, monkeypatch):
     output = markdown_to_pofile('file.md', po_filepath='file.po')
     assert output.find('Item').msgstr == 'Elemento'
     assert '#: file.md:b2-ul' in str(output)
+
+
+def test_location_preserve_custom_reference(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / 'file.md').write_text('- Item\n', encoding='utf-8')
+    (tmp_path / 'file.po').write_text(
+        '#: project.yml:42\nmsgid "Item"\nmsgstr "Elemento"\n',
+        encoding='utf-8',
+    )
+
+    output = markdown_to_pofile('file.md', po_filepath='file.po')
+    item = output.find('Item')
+    assert item.msgstr == 'Elemento'
+    assert item.occurrences == [('project.yml', '42')]
